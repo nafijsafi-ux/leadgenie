@@ -1,0 +1,296 @@
+Build a professional full-stack web application called "LeadGenie" — an AI-powered Lead Qualifier for freelancers. This app automatically scores and analyzes incoming leads so the freelancer knows exactly who to contact first.
+
+IMPORTANT ARCHITECTURE — TWO SEPARATE EXPERIENCES:
+- PUBLIC side: Only the form page. Anyone with the link can fill it. No access to dashboard.
+- PRIVATE side: The dashboard, lead details, analytics, settings. Only the owner uses this.
+- There is NO login system. The dashboard is always accessible at /dashboard.
+- The public form lives at /form and /form/thank-you (after submission).
+
+TECH STACK:
+- Frontend: React + TypeScript + Tailwind CSS + Shadcn UI + Framer Motion
+- Backend: Node.js + Express
+- Database: PostgreSQL + Drizzle ORM (real persistent database)
+- AI: Groq API using model "llama-3.3-70b-versatile" (do not use any deprecated model)
+- Charts: Recharts
+- Routing: Wouter
+- Data fetching: TanStack React Query
+- Notifications: Telegram Bot API
+- Font: Plus Jakarta Sans from Google Fonts
+- Theme: Dark mode as default (force dark class on html element on load)
+- Accent color: Violet/purple (#7C3AED) — professional and trustworthy
+
+---
+
+FILE STRUCTURE (keep this clean):
+- artifacts/api-server/src/routes/ — all backend routes organized by feature
+- routes/leads.ts — lead submission, fetching, updating, deleting
+- routes/analyze.ts — AI analysis and scoring logic
+- routes/settings.ts — save/fetch owner settings
+- routes/health.ts — health check
+- routes/index.ts — combines all routers, exports one
+- app.ts — Express setup, middleware, mounts router at /api
+- index.ts — ONLY server startup (app.listen), under 5 lines
+- artifacts/leadgenie/ — the React frontend
+
+---
+
+DATABASE SCHEMA (using Drizzle ORM):
+
+Table: leads
+- id (serial primary key)
+- name (text, not null)
+- email (text, not null)
+- company (text)
+- website (text)
+- service_needed (text, not null) — what service they want
+- budget_range (text, not null) — their budget
+- timeline (text, not null) — when they need it
+- project_description (text, not null) — detailed description
+- how_did_you_hear (text) — optional
+- status (text, default 'new') — new / contacted / archived
+- score (integer) — 0-100 AI score, null until analyzed
+- score_label (text) — 'hot' / 'warm' / 'cold', null until analyzed
+- reasoning (text) — AI explanation of the score
+- company_research (text) — AI research about their company
+- email_draft (text) — AI generated reply email
+- created_at (timestamp, default now())
+- updated_at (timestamp, default now())
+
+Table: settings
+- id (serial primary key)
+- owner_name (text, default 'Freelancer')
+- service_types (text) — comma-separated list of services offered
+- min_budget (text) — minimum budget the owner accepts
+- ideal_client_description (text) — what owner's ideal client looks like
+- telegram_bot_token (text) — for notifications
+- telegram_chat_id (text) — where to send notifications
+- custom_form_title (text, default 'Work With Me')
+- custom_form_description (text)
+- created_at (timestamp, default now())
+
+---
+
+PUBLIC PAGES:
+
+1. LANDING PAGE at / :
+- Sticky dark header with LeadGenie logo (lightning bolt icon + text) and a "Go to Dashboard" button on the right
+- Hero section: large headline "Stop Wasting Time on the Wrong Leads", subheadline "LeadGenie uses AI to score every inquiry automatically — so you always know who to contact first", two CTA buttons: "View My Dashboard" and "See How It Works"
+- Subtle animated dot-grid pattern background on the hero
+- Gradient text effect on the main headline
+- "How It Works" section — 3 steps with icons: 1) Share your form link, 2) AI analyzes every submission, 3) Get instant scores and notifications
+- Features section — 6 feature cards: AI Scoring, Company Research, Email Drafts, Telegram Alerts, Analytics Dashboard, Custom Criteria
+- Stats section: "Analyze leads in under 60 seconds", "Never miss a hot lead", "100% automated"
+- Footer with copyright
+
+2. PUBLIC FORM PAGE at /form :
+- Clean, minimal, focused design — no navigation, no distractions
+- LeadGenie logo at the top center
+- Form title and description (pulled from settings, default "Work With Me")
+- Progress bar at the top showing form completion percentage as user fills fields
+- Fields in this exact order:
+  * Full Name (required)
+  * Email Address (required)
+  * Company / Business Name (optional)
+  * Website URL (optional, placeholder "https://yourwebsite.com")
+  * What service do you need? (required, dropdown: Web Development, AI Automation, Mobile App, UI/UX Design, Chatbot Development, n8n Workflow, Make.com Automation, Other)
+  * What is your budget range? (required, dropdown: Under $500, $500-$1000, $1000-$3000, $3000-$5000, $5000-$10000, $10000+)
+  * When do you need this completed? (required, dropdown: ASAP, Within 1 month, 1-3 months, 3-6 months, Flexible)
+  * Tell me about your project (required, textarea, minimum 50 characters, placeholder "Describe what you need, your goals, and any specific requirements...")
+  * How did you hear about me? (optional, dropdown: LinkedIn, Fiverr, Upwork, Google, Referral, Other)
+- Submit button: "Submit My Project Brief" with loading state
+- After submit: redirect to /form/thank-you
+
+3. THANK YOU PAGE at /form/thank-you :
+- Centered layout with animated checkmark
+- Headline: "Thank You! We'll be in touch soon."
+- Subtext: "Your project brief has been received. We typically respond within 24 hours."
+- No navigation back to dashboard
+
+---
+
+PRIVATE PAGES (owner only):
+
+4. DASHBOARD at /dashboard :
+- Sticky header with LeadGenie logo, navigation links: Dashboard, Analytics, Settings
+- Top stats row (4 cards): Total Leads, Hot Leads (🔥), Warm Leads (🌤️), Cold Leads (❄️)
+- Each stat card shows count + percentage change
+- Search bar to filter leads by name, company, or email
+- Filter chips: All / Hot / Warm / Cold / New / Contacted / Archived
+- Lead cards list — each card shows:
+  * Name and company
+  * Score badge (color coded: red for hot, amber for warm, blue for cold)
+  * Score number out of 100
+  * Service needed and budget range
+  * Date submitted
+  * Status badge (New / Contacted / Archived)
+  * Quick action buttons: View Details, Mark as Contacted, Archive
+- If no leads yet: empty state with message "No leads yet. Share your form link to start receiving inquiries." and a copy link button
+- "Copy Form Link" button at the top right that copies the /form URL to clipboard with toast confirmation
+- Animate lead cards in with Framer Motion stagger effect
+
+5. LEAD DETAIL PAGE at /leads/:id :
+- Back button to dashboard
+- Two column layout on desktop, single column on mobile
+- LEFT COLUMN:
+  * Lead header: name, email, company, website (clickable link)
+  * Score display: large colored circle with number (red/amber/blue based on hot/warm/cold)
+  * Score label badge
+  * Submitted date
+  * Status dropdown to change status
+  * Delete button with confirmation dialog
+- RIGHT COLUMN — 4 expandable sections:
+  * "Project Brief" — all their form answers displayed cleanly
+  * "AI Analysis" — the reasoning text explaining the score, displayed as bullet points
+  * "Company Research" — what AI found about their company and website
+  * "Email Draft" — the personalized reply email with one-click copy button and character count
+- If AI analysis is not done yet: show "Analyzing..." skeleton with a "Analyze Now" button
+- Re-analyze button to run AI scoring again
+
+6. ANALYTICS PAGE at /analytics :
+- Stats summary row (same 4 cards as dashboard)
+- Lead volume over time — line chart (last 30 days)
+- Score distribution — donut chart showing hot/warm/cold percentages
+- Service type breakdown — bar chart showing which services are most requested
+- Budget range breakdown — bar chart
+- Source breakdown — where leads came from (LinkedIn, Fiverr, etc.)
+- Empty state when no data exists
+
+7. SETTINGS PAGE at /settings :
+- Two sections: "Your Profile" and "Notifications"
+- YOUR PROFILE section:
+  * Owner Name
+  * Services you offer (multi-select or comma-separated)
+  * Minimum budget you accept (dropdown matching form budget options)
+  * Ideal client description (textarea — this is injected into AI prompt)
+  * Custom form title
+  * Custom form description
+  * Save button
+- NOTIFICATIONS section:
+  * Telegram Bot Token field (with link to instructions)
+  * Telegram Chat ID field (with explanation of how to find it)
+  * Test Notification button — sends a test message to verify it works
+  * Save button
+
+---
+
+BACKEND API ROUTES:
+
+POST /api/leads
+- Receives all form fields
+- Saves to database with status 'new' and no score yet
+- Immediately triggers AI analysis in the background (async, don't make user wait)
+- After analysis completes, updates the lead record with scores
+- After analysis completes, sends Telegram notification if configured
+- Returns: { success: true, leadId }
+
+GET /api/leads
+- Returns all leads, newest first
+- Supports query params: ?status=hot&search=company_name
+
+GET /api/leads/:id
+- Returns single lead with all fields
+
+PATCH /api/leads/:id
+- Updates status (new/contacted/archived)
+
+DELETE /api/leads/:id
+- Deletes a lead with confirmation
+
+POST /api/leads/:id/analyze
+- Re-runs AI analysis on an existing lead
+- Updates score, reasoning, company_research, email_draft in database
+
+GET /api/settings
+- Returns current settings (create default row if none exists)
+
+POST /api/settings
+- Saves all settings fields
+
+POST /api/settings/test-telegram
+- Sends a test Telegram message using stored credentials
+- Returns success or error message
+
+---
+
+AI ANALYSIS LOGIC (in routes/analyze.ts):
+
+The AI receives this information:
+- Lead's name, company, website, service needed, budget, timeline, project description
+- Owner's settings: their services, minimum budget, ideal client description
+
+The AI must return a structured JSON response with these exact fields:
+{
+  "score": 85,
+  "score_label": "hot",
+  "reasoning": ["Reason 1", "Reason 2", "Reason 3", "Reason 4"],
+  "company_research": "Summary of what we know about their company and website",
+  "email_draft": "Full personalized email draft ready to send"
+}
+
+Scoring rules the AI must follow:
+- 70-100 = hot (strong budget, clear brief, timeline matches, service matches)
+- 40-69 = warm (some positives but missing elements)
+- 0-39 = cold (vague brief, no budget, unrealistic timeline, service mismatch)
+
+The AI must use Role-Playing prompt: "You are an expert freelance business consultant with 10 years of experience qualifying leads for freelancers. You have reviewed thousands of project briefs and know exactly which clients are serious buyers and which are time-wasters."
+
+Advanced technique: Chain-of-Thought — instruct AI to think through budget fit, timeline fit, brief quality, and service match separately before giving final score.
+
+Email draft rules:
+- Hot leads: warm, enthusiastic, suggest a discovery call
+- Warm leads: professional, ask clarifying questions
+- Cold leads: polite but brief, redirect to minimum requirements
+
+---
+
+TELEGRAM NOTIFICATION FORMAT:
+When a new lead is received and analyzed, send this message:
+
+🔥 NEW HOT LEAD (or 🌤️ WARM or ❄️ COLD based on score)
+
+👤 Name: [name]
+🏢 Company: [company]
+📧 Email: [email]
+💼 Service: [service needed]
+💰 Budget: [budget range]
+⏰ Timeline: [timeline]
+📊 Score: [score]/100
+
+🤖 AI Summary: [first reasoning point]
+
+View full details: [dashboard URL]/leads/[id]
+
+---
+
+DESIGN REQUIREMENTS:
+- Dark mode as default always
+- Plus Jakarta Sans font
+- Violet/purple accent (#7C3AED)
+- Animated loading bar at top during any API call
+- Skeleton loading states on all data-fetching components
+- Toast notifications using sonner for all actions
+- Smooth Framer Motion animations: page transitions, card stagger, score reveal
+- Score colors: Hot = red/rose, Warm = amber/yellow, Cold = blue/slate
+- Fully responsive — mobile first
+- Empty states on every list/data page
+- Confirmation dialogs before any destructive action (delete)
+
+---
+
+ENVIRONMENT VARIABLES NEEDED:
+- GROQ_API_KEY
+- DATABASE_URL (auto-provided by Replit)
+
+Note: Telegram credentials are stored in the database settings table, NOT as environment variables — they are configured by the owner through the Settings page UI.
+
+---
+
+README.md must include:
+- What LeadGenie does
+- Tech stack
+- Setup instructions
+- How to configure Telegram notifications
+- How to share your form link with potential clients
+- How AI scoring works
+
+This is a portfolio project and a sellable product for freelancers. The UI must look premium, the AI analysis must feel genuinely intelligent, and the full flow must work end-to-end: form submission → AI analysis → dashboard display → Telegram notification → lead detail view.
