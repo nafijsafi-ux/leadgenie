@@ -21,7 +21,10 @@ const formSchema = z.object({
   service_needed: z.string().min(1, "Please select a service"),
   budget_range: z.string().min(1, "Please select a budget"),
   timeline: z.string().min(1, "Please select a timeline"),
-  project_description: z.string().min(50, "Please describe your project (minimum 50 characters)"),
+  project_description: z.string().refine(
+    (val) => val.trim().split(/\s+/).filter(Boolean).length >= 300,
+    { message: "Please describe your project in at least 300 words" }
+  ),
   how_did_you_hear: z.string().optional(),
 });
 
@@ -191,15 +194,15 @@ export default function PublicForm() {
                   <FormControl>
                     <Textarea
                       placeholder="Describe what you need, your goals, and any specific requirements..."
-                      rows={5}
+                      rows={10}
                       data-testid="textarea-description"
                       {...field}
                     />
                   </FormControl>
                   <div className="flex justify-between items-center">
                     <FormMessage />
-                    <span className={`text-xs ${field.value?.length >= 50 ? "text-primary" : "text-muted-foreground"}`}>
-                      {field.value?.length || 0} / 50 min
+                    <span className={`text-xs ${(field.value?.trim().split(/\s+/).filter(Boolean).length ?? 0) >= 300 ? "text-primary" : "text-muted-foreground"}`}>
+                      {field.value?.trim().split(/\s+/).filter(Boolean).length ?? 0} / 300 words
                     </span>
                   </div>
                 </FormItem>
