@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: LeadGenie API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: leads
+    description: Lead management
+  - name: settings
+    description: Settings management
 paths:
   /healthz:
     get:
@@ -24,6 +28,204 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /leads:
+    get:
+      operationId: getLeads
+      tags: [leads]
+      summary: Get all leads
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: score_label
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of leads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lead"
+    post:
+      operationId: createLead
+      tags: [leads]
+      summary: Submit a new lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadInput"
+      responses:
+        "201":
+          description: Lead created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadCreateResponse"
+
+  /leads/stats:
+    get:
+      operationId: getLeadStats
+      tags: [leads]
+      summary: Get lead statistics summary
+      responses:
+        "200":
+          description: Lead statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadStats"
+
+  /leads/analytics:
+    get:
+      operationId: getLeadAnalytics
+      tags: [leads]
+      summary: Get analytics data for charts
+      responses:
+        "200":
+          description: Analytics data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadAnalytics"
+
+  /leads/{id}:
+    get:
+      operationId: getLead
+      tags: [leads]
+      summary: Get a single lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lead details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "404":
+          description: Lead not found
+    patch:
+      operationId: updateLead
+      tags: [leads]
+      summary: Update lead status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadUpdate"
+      responses:
+        "200":
+          description: Lead updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+    delete:
+      operationId: deleteLead
+      tags: [leads]
+      summary: Delete a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lead deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResponse"
+
+  /leads/{id}/analyze:
+    post:
+      operationId: analyzeLead
+      tags: [leads]
+      summary: Run AI analysis on a lead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analysis started or completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get owner settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    post:
+      operationId: saveSettings
+      tags: [settings]
+      summary: Save owner settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsInput"
+      responses:
+        "200":
+          description: Settings saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  /settings/test-telegram:
+    post:
+      operationId: testTelegram
+      tags: [settings]
+      summary: Send a test Telegram notification
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramTestResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +236,213 @@ components:
       required:
         - status
 
+    Lead:
+      type: object
+      required: [id, name, email, service_needed, budget_range, timeline, project_description, status, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        company:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        service_needed:
+          type: string
+        budget_range:
+          type: string
+        timeline:
+          type: string
+        project_description:
+          type: string
+        how_did_you_hear:
+          type: ["string", "null"]
+        status:
+          type: string
+        score:
+          type: ["integer", "null"]
+        score_label:
+          type: ["string", "null"]
+        reasoning:
+          type: ["string", "null"]
+        company_research:
+          type: ["string", "null"]
+        email_draft:
+          type: ["string", "null"]
+        created_at:
+          type: string
+        updated_at:
+          type: string
+
+    LeadInput:
+      type: object
+      required: [name, email, service_needed, budget_range, timeline, project_description]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        company:
+          type: string
+        website:
+          type: string
+        service_needed:
+          type: string
+        budget_range:
+          type: string
+        timeline:
+          type: string
+        project_description:
+          type: string
+        how_did_you_hear:
+          type: string
+
+    LeadUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+
+    LeadCreateResponse:
+      type: object
+      required: [success, leadId]
+      properties:
+        success:
+          type: boolean
+        leadId:
+          type: integer
+
+    DeleteResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    LeadStats:
+      type: object
+      required: [total, hot, warm, cold, new_count, contacted, archived]
+      properties:
+        total:
+          type: integer
+        hot:
+          type: integer
+        warm:
+          type: integer
+        cold:
+          type: integer
+        new_count:
+          type: integer
+        contacted:
+          type: integer
+        archived:
+          type: integer
+
+    LeadAnalytics:
+      type: object
+      required: [volumeByDay, scoreDistribution, serviceBreakdown, budgetBreakdown, sourceBreakdown]
+      properties:
+        volumeByDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayVolume"
+        scoreDistribution:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreDistribution"
+        serviceBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelCount"
+        budgetBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelCount"
+        sourceBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelCount"
+
+    DayVolume:
+      type: object
+      required: [date, count]
+      properties:
+        date:
+          type: string
+        count:
+          type: integer
+
+    ScoreDistribution:
+      type: object
+      required: [label, count]
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+
+    LabelCount:
+      type: object
+      required: [label, count]
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+
+    Settings:
+      type: object
+      required: [id, owner_name, created_at]
+      properties:
+        id:
+          type: integer
+        owner_name:
+          type: string
+        service_types:
+          type: ["string", "null"]
+        min_budget:
+          type: ["string", "null"]
+        ideal_client_description:
+          type: ["string", "null"]
+        telegram_bot_token:
+          type: ["string", "null"]
+        telegram_chat_id:
+          type: ["string", "null"]
+        custom_form_title:
+          type: ["string", "null"]
+        custom_form_description:
+          type: ["string", "null"]
+        created_at:
+          type: string
+
+    SettingsInput:
+      type: object
+      properties:
+        owner_name:
+          type: string
+        service_types:
+          type: string
+        min_budget:
+          type: string
+        ideal_client_description:
+          type: string
+        telegram_bot_token:
+          type: string
+        telegram_chat_id:
+          type: string
+        custom_form_title:
+          type: string
+        custom_form_description:
+          type: string
+
+    TelegramTestResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: ["string", "null"]

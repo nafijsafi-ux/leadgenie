@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "LeadGenie"
+version = "1.0.0"
+id = "artifacts/leadgenie"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25985
+
+[services.development]
+run = "pnpm --filter @workspace/leadgenie run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/leadgenie", "run", "build" ]
+publicDir = "artifacts/leadgenie/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25985"
+BASE_PATH = "/"
