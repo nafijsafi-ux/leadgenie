@@ -10,7 +10,7 @@ import {
   AnalyzeLeadParams,
   CreateLeadBody,
 } from "@workspace/api-zod";
-import { analyzeLead, sendTelegramNotification } from "../lib/groq";
+import { analyzeLeadWithN8n, sendTelegramNotification } from "../lib/groq";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -125,32 +125,10 @@ router.post("/leads", async (req, res): Promise<void> => {
   // Async AI analysis in background
   (async () => {
     try {
-      const [settings] = await db.select().from(settingsTable).limit(1);
-      const result = await analyzeLead(lead, settings || {});
-
-      const updated = await db.update(leadsTable)
-        .set({
-          score: result.score,
-          score_label: result.score_label,
-          reasoning: JSON.stringify(result.reasoning),
-          company_research: result.company_research,
-          email_draft: result.email_draft,
-          updated_at: new Date(),
-        })
-        .where(eq(leadsTable.id, lead.id))
-        .returning();
-
-      if (settings?.telegram_bot_token && settings?.telegram_chat_id) {
-        const emoji = result.score_label === "hot" ? "🔥" : result.score_label === "warm" ? "🌤️" : "❄️";
-        const label = result.score_label.toUpperCase();
-        const dashboardUrl = process.env.REPLIT_DOMAINS
-          ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}`
-          : "http://localhost";
-        const msg = `${emoji} NEW ${label} LEAD\n\n👤 Name: ${lead.name}\n🏢 Company: ${lead.company || "N/A"}\n📧 Email: ${lead.email}\n💼 Service: ${lead.service_needed}\n💰 Budget: ${lead.budget_range}\n⏰ Timeline: ${lead.timeline}\n📊 Score: ${result.score}/100\n\n🤖 AI Summary: ${result.reasoning[0] || ""}\n\nView full details: ${dashboardUrl}/leads/${lead.id}`;
-        await sendTelegramNotification(settings.telegram_bot_token, settings.telegram_chat_id, msg);
-      }
+      await analyzeLeadWithN8n(lead);
+      logger.info({ leadId: lead.id }, "Lead sent to n8n for analysis");
     } catch (err) {
-      logger.error({ err, leadId: lead.id }, "Background AI analysis failed");
+      logger.error({ err, leadId: lead.id }, "Failed to send lead to n8n agent");
     }
   })();
 });
@@ -242,6 +220,56 @@ router.post("/leads/:id/analyze", async (req, res): Promise<void> => {
     .returning();
 
   res.json(updated);
+});
+// New endpoint — n8n calls this when analysis is complete
+router.post("/leads/:id/n8n-result", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid lead ID" });
+    return;
+  }
+
+  const { score, score_label, reasoning, company_research, email_draft } = req.body;
+
+  // Update the lead with AI results
+  const [lead] = await db.update(leadsTable)
+    .set({
+      score: parseInt(score),
+      score_label,
+      reasoning: typeof reasoning === "string" ? reasoning : JSON.stringify(reasoning),
+      company_research,
+      email_draft,
+      updated_at: new Date(),
+    })
+    .where(eq(leadsTable.id, id))
+    .returning();
+
+  if (!lead) {
+    res.status(404).json({ error: "Lead not found" });
+    return;
+  }
+
+  // Send Telegram notification
+  try {
+    const [settings] = await db.select().from(settingsTable).limit(1);
+    if (settings?.telegram_bot_token && settings?.telegram_chat_id) {
+      const emoji = score_label === "hot" ? "🔥" : score_label === "warm" ? "🌤️" : "❄️";
+      const label = score_label.toUpperCase();
+      const dashboardUrl = process.env.REPLIT_DOMAINS
+        ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}`
+        : "http://localhost";
+      const msg = `${emoji} NEW ${label} LEAD\n\n👤 Name: ${lead.name}\n🏢 Company: ${lead.company || "N/A"}\n📧 Email: ${lead.email}\n💼 Service: ${lead.service_needed}\n💰 Budget: ${lead.budget_range}\n⏰ Timeline: ${lead.timeline}\n📊 Score: ${score}/100\n\nView: ${dashboardUrl}/leads/${lead.id}`;
+      await sendTelegramNotification(
+        settings.telegram_bot_token,
+        settings.telegram_chat_id,
+        msg
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, "Telegram notification failed");
+  }
+
+  res.json({ success: true, lead });
 });
 
 export default router;
