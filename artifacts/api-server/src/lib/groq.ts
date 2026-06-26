@@ -19,10 +19,7 @@ export async function analyzeLeadWithN8n(lead: {
   timeline: string;
   project_description: string;
 }): Promise<void> {
-  const webhookUrl = process.env.N8N_WEBHOOK_URL;
-  if (!webhookUrl) {
-    throw new Error("N8N_WEBHOOK_URL is not set");
-  }
+  const webhookUrl = process.env.N8N_WEBHOOK_URL || "https://primary-production-fb252.up.railway.app/webhook/qualify-lead";
 
   const response = await fetch(webhookUrl, {
     method: "POST",
@@ -58,7 +55,6 @@ export async function sendTelegramNotification(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML" }),
   });
-
   if (!response.ok) {
     const err = await response.text();
     throw new Error(`Telegram error: ${err}`);

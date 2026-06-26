@@ -22,8 +22,8 @@ const formSchema = z.object({
   budget_range: z.string().min(1, "Please select a budget"),
   timeline: z.string().min(1, "Please select a timeline"),
   project_description: z.string().refine(
-    (val) => val.trim().split(/\s+/).filter(Boolean).length >= 300,
-    { message: "Please describe your project in at least 300 words" }
+    (val) => val.trim().split(/\s+/).filter(Boolean).length >= 20,
+    { message: "Please describe your project in at least 20 words" }
   ),
   how_did_you_hear: z.string().optional(),
 });
@@ -201,8 +201,8 @@ export default function PublicForm() {
                   </FormControl>
                   <div className="flex justify-between items-center">
                     <FormMessage />
-                    <span className={`text-xs ${(field.value?.trim().split(/\s+/).filter(Boolean).length ?? 0) >= 300 ? "text-primary" : "text-muted-foreground"}`}>
-                      {field.value?.trim().split(/\s+/).filter(Boolean).length ?? 0} / 300 words
+                    <span className={`text-xs ${(field.value?.trim().split(/\s+/).filter(Boolean).length ?? 0) >= 20 ? "text-primary" : "text-muted-foreground"}`}>
+                      {field.value?.trim().split(/\s+/).filter(Boolean).length ?? 0} / 20 words
                     </span>
                   </div>
                 </FormItem>

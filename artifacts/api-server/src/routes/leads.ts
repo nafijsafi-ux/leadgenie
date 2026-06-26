@@ -47,7 +47,10 @@ router.get("/leads/analytics", async (_req, res): Promise<void> => {
       volumeMap.set(d, (volumeMap.get(d) || 0) + 1);
     }
   }
-  const volumeByDay = Array.from(volumeMap.entries()).map(([date, count]) => ({ date, count }));
+  const volumeByDay = Array.from(volumeMap.entries()).map(([date, count]) => ({
+    date,
+    count,
+  }));
 
   const scoreMap: Record<string, number> = { hot: 0, warm: 0, cold: 0 };
   for (const lead of leads) {
@@ -55,29 +58,53 @@ router.get("/leads/analytics", async (_req, res): Promise<void> => {
       scoreMap[lead.score_label]++;
     }
   }
-  const scoreDistribution = Object.entries(scoreMap).map(([label, count]) => ({ label, count }));
+  const scoreDistribution = Object.entries(scoreMap).map(([label, count]) => ({
+    label,
+    count,
+  }));
 
   const serviceMap = new Map<string, number>();
   for (const lead of leads) {
-    serviceMap.set(lead.service_needed, (serviceMap.get(lead.service_needed) || 0) + 1);
+    serviceMap.set(
+      lead.service_needed,
+      (serviceMap.get(lead.service_needed) || 0) + 1,
+    );
   }
-  const serviceBreakdown = Array.from(serviceMap.entries()).map(([label, count]) => ({ label, count }));
+  const serviceBreakdown = Array.from(serviceMap.entries()).map(
+    ([label, count]) => ({ label, count }),
+  );
 
   const budgetMap = new Map<string, number>();
   for (const lead of leads) {
-    budgetMap.set(lead.budget_range, (budgetMap.get(lead.budget_range) || 0) + 1);
+    budgetMap.set(
+      lead.budget_range,
+      (budgetMap.get(lead.budget_range) || 0) + 1,
+    );
   }
-  const budgetBreakdown = Array.from(budgetMap.entries()).map(([label, count]) => ({ label, count }));
+  const budgetBreakdown = Array.from(budgetMap.entries()).map(
+    ([label, count]) => ({ label, count }),
+  );
 
   const sourceMap = new Map<string, number>();
   for (const lead of leads) {
     if (lead.how_did_you_hear) {
-      sourceMap.set(lead.how_did_you_hear, (sourceMap.get(lead.how_did_you_hear) || 0) + 1);
+      sourceMap.set(
+        lead.how_did_you_hear,
+        (sourceMap.get(lead.how_did_you_hear) || 0) + 1,
+      );
     }
   }
-  const sourceBreakdown = Array.from(sourceMap.entries()).map(([label, count]) => ({ label, count }));
+  const sourceBreakdown = Array.from(sourceMap.entries()).map(
+    ([label, count]) => ({ label, count }),
+  );
 
-  res.json({ volumeByDay, scoreDistribution, serviceBreakdown, budgetBreakdown, sourceBreakdown });
+  res.json({
+    volumeByDay,
+    scoreDistribution,
+    serviceBreakdown,
+    budgetBreakdown,
+    sourceBreakdown,
+  });
 });
 
 router.get("/leads", async (req, res): Promise<void> => {
@@ -98,8 +125,8 @@ router.get("/leads", async (req, res): Promise<void> => {
         or(
           ilike(leadsTable.name, `%${search}%`),
           ilike(leadsTable.email, `%${search}%`),
-          ilike(sql`COALESCE(${leadsTable.company}, '')`, `%${search}%`)
-        )
+          ilike(sql`COALESCE(${leadsTable.company}, '')`, `%${search}%`),
+        ),
       );
     }
   }
@@ -115,22 +142,26 @@ router.post("/leads", async (req, res): Promise<void> => {
     return;
   }
 
-  const [lead] = await db.insert(leadsTable).values({
-    ...parsed.data,
-    status: "new",
-  }).returning();
+  const [lead] = await db
+    .insert(leadsTable)
+    .values({
+      ...parsed.data,
+      status: "new",
+    })
+    .returning();
 
   res.status(201).json({ success: true, leadId: lead.id });
 
   // Async AI analysis in background
   (async () => {
-    try {
-      await analyzeLeadWithN8n(lead);
-      logger.info({ leadId: lead.id }, "Lead sent to n8n for analysis");
-    } catch (err) {
-      logger.error({ err, leadId: lead.id }, "Failed to send lead to n8n agent");
-    }
-  })();
+      try {
+        await analyzeLeadWithN8n(lead);
+        logger.info({ leadId: lead.id }, "Lead sent to n8n agent for analysis");
+      } catch (err: any) {
+        console.error("N8N WEBHOOK ERROR:", err.message, err.stack);
+        logger.error({ err, leadId: lead.id }, "Failed to send lead to n8n agent");
+      }
+    })();
 });
 
 router.get("/leads/:id", async (req, res): Promise<void> => {
@@ -140,7 +171,10 @@ router.get("/leads/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [lead] = await db.select().from(leadsTable).where(eq(leadsTable.id, params.data.id));
+  const [lead] = await db
+    .select()
+    .from(leadsTable)
+    .where(eq(leadsTable.id, params.data.id));
   if (!lead) {
     res.status(404).json({ error: "Lead not found" });
     return;
@@ -162,7 +196,8 @@ router.patch("/leads/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [lead] = await db.update(leadsTable)
+  const [lead] = await db
+    .update(leadsTable)
     .set({ ...parsed.data, updated_at: new Date() })
     .where(eq(leadsTable.id, params.data.id))
     .returning();
@@ -182,7 +217,10 @@ router.delete("/leads/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [lead] = await db.delete(leadsTable).where(eq(leadsTable.id, params.data.id)).returning();
+  const [lead] = await db
+    .delete(leadsTable)
+    .where(eq(leadsTable.id, params.data.id))
+    .returning();
   if (!lead) {
     res.status(404).json({ error: "Lead not found" });
     return;
@@ -198,28 +236,20 @@ router.post("/leads/:id/analyze", async (req, res): Promise<void> => {
     return;
   }
 
-  const [lead] = await db.select().from(leadsTable).where(eq(leadsTable.id, params.data.id));
+  const [lead] = await db
+    .select()
+    .from(leadsTable)
+    .where(eq(leadsTable.id, params.data.id));
   if (!lead) {
     res.status(404).json({ error: "Lead not found" });
     return;
   }
 
-  const [settings] = await db.select().from(settingsTable).limit(1);
-  const result = await analyzeLead(lead, settings || {});
-
-  const [updated] = await db.update(leadsTable)
-    .set({
-      score: result.score,
-      score_label: result.score_label,
-      reasoning: JSON.stringify(result.reasoning),
-      company_research: result.company_research,
-      email_draft: result.email_draft,
-      updated_at: new Date(),
-    })
-    .where(eq(leadsTable.id, params.data.id))
-    .returning();
-
-  res.json(updated);
+  await analyzeLeadWithN8n(lead);
+  res.json({
+    success: true,
+    message: "Lead sent to n8n agent for re-analysis",
+  });
 });
 // New endpoint — n8n calls this when analysis is complete
 router.post("/leads/:id/n8n-result", async (req, res): Promise<void> => {
@@ -229,14 +259,18 @@ router.post("/leads/:id/n8n-result", async (req, res): Promise<void> => {
     return;
   }
 
-  const { score, score_label, reasoning, company_research, email_draft } = req.body;
+  const { score, score_label, reasoning, company_research, email_draft } =
+    req.body;
 
   // Update the lead with AI results
-  const [lead] = await db.update(leadsTable)
+  const [lead] = await db
+    .update(leadsTable)
     .set({
-      score: parseInt(score),
+      score:
+        score !== undefined && score !== null ? parseInt(String(score)) : 50,
       score_label,
-      reasoning: typeof reasoning === "string" ? reasoning : JSON.stringify(reasoning),
+      reasoning:
+        typeof reasoning === "string" ? reasoning : JSON.stringify(reasoning),
       company_research,
       email_draft,
       updated_at: new Date(),
@@ -253,7 +287,8 @@ router.post("/leads/:id/n8n-result", async (req, res): Promise<void> => {
   try {
     const [settings] = await db.select().from(settingsTable).limit(1);
     if (settings?.telegram_bot_token && settings?.telegram_chat_id) {
-      const emoji = score_label === "hot" ? "🔥" : score_label === "warm" ? "🌤️" : "❄️";
+      const emoji =
+        score_label === "hot" ? "🔥" : score_label === "warm" ? "🌤️" : "❄️";
       const label = score_label.toUpperCase();
       const dashboardUrl = process.env.REPLIT_DOMAINS
         ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}`
@@ -262,7 +297,7 @@ router.post("/leads/:id/n8n-result", async (req, res): Promise<void> => {
       await sendTelegramNotification(
         settings.telegram_bot_token,
         settings.telegram_chat_id,
-        msg
+        msg,
       );
     }
   } catch (err) {
